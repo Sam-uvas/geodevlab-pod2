@@ -1,12 +1,12 @@
-﻿# Module 2 Technical Documentation
+# Module 2 Technical Documentation
 ## CRS and Schema Validation
 
-**Project:** Automated Spatial Data QA & Validation Tool  
-**Module:** 2 – CRS and Schema Validation  
-**Implementation:** Python, GeoPandas, Pandas, PyProj and YAML  
-**Source file:** `src/validation/crs_schema.py`  
-**Test file:** `tests/test_crs_schema.py`  
-**Git branch:** `module-2-crs-schema`  
+**Project:** Automated Spatial Data QA & Validation Tool
+**Module:** 2 – CRS and Schema Validation
+**Implementation:** Python, GeoPandas, Pandas, PyProj and YAML
+**Source file:** `src/validation/crs_schema.py`
+**Test file:** `tests/test_crs_schema.py`
+**Git branch:** `module-2-crs-schema`
 **Implementation commit:** `095399d`
 
 ---
@@ -81,20 +81,20 @@ The processing sequence is:
 
 ## 2.2 Logical workflow
 
-Input GeoDataFrame + YAML configuration  
-↓  
-Load validation profile  
-↓  
-Validate configuration  
-↓  
-CRS validation  
-↓  
-Schema validation  
-↓  
-Count detected issues  
-↓  
-Assign PASSED / WARNING / FAILED  
-↓  
+Input GeoDataFrame + YAML configuration
+↓
+Load validation profile
+↓
+Validate configuration
+↓
+CRS validation
+↓
+Schema validation
+↓
+Count detected issues
+↓
+Assign PASSED / WARNING / FAILED
+↓
 Return standard validation result
 
 ---
