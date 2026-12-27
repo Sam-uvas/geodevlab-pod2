@@ -21,3 +21,7 @@ logging:
   directory: "logs"
   level: "INFO"
   filename: "ingestion.log"
+
+# CRS and Schema Validation Settings
+validation:
+  profiles: {}
