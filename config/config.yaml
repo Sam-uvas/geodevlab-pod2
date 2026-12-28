@@ -24,4 +24,11 @@ logging:
 
 # CRS and Schema Validation Settings
 validation:
-  profiles: {}
+  profiles:
+    pretoria_osm:
+      expected_crs: "EPSG:4326"
+      required_fields: {}
+      allow_extra_fields: true
+      duplicate_detection:
+        exact: true
+        fields: []

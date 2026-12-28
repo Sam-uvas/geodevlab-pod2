@@ -167,3 +167,61 @@ def test_load_all_spatial_data_preserves_duplicate_filenames(tmp_path):
         results["loaded"]["buildings/assets.gpkg"].iloc[0]["name"]
         == "building dataset"
     )
+
+
+def test_load_spatial_layers_loads_all_layers(tmp_path):
+    from src.ingestion.loader import load_spatial_layers
+
+    gpkg_path = tmp_path / "multi_layer.gpkg"
+
+    points = gpd.GeoDataFrame(
+        {"name": ["Point A", "Point B"]},
+        geometry=[Point(10, 20), Point(30, 40)],
+        crs="EPSG:4326",
+    )
+
+    roads = gpd.GeoDataFrame(
+        {"name": ["Road A"]},
+        geometry=[Point(50, 60)],
+        crs="EPSG:4326",
+    )
+
+    points.to_file(
+        gpkg_path,
+        layer="points",
+        driver="GPKG",
+    )
+
+    roads.to_file(
+        gpkg_path,
+        layer="roads",
+        driver="GPKG",
+        mode="a",
+    )
+
+    layers = load_spatial_layers(gpkg_path)
+
+    assert set(layers) == {"points", "roads"}
+    assert len(layers["points"]) == 2
+    assert len(layers["roads"]) == 1
+    assert layers["points"].crs.to_epsg() == 4326
+    assert layers["roads"].crs.to_epsg() == 4326
+
+
+def test_load_spatial_layers_rejects_unsupported_format(tmp_path):
+    from src.ingestion.loader import load_spatial_layers
+
+    unsupported_file = tmp_path / "data.geojson"
+    unsupported_file.touch()
+
+    with pytest.raises(ValueError, match="only supports GeoPackage"):
+        load_spatial_layers(unsupported_file)
+
+
+def test_load_spatial_layers_missing_file_raises_error(tmp_path):
+    from src.ingestion.loader import load_spatial_layers
+
+    missing_file = tmp_path / "missing.gpkg"
+
+    with pytest.raises(FileNotFoundError):
+        load_spatial_layers(missing_file)

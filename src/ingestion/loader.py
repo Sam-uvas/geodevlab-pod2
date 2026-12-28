@@ -113,10 +113,10 @@ def discover_spatial_files(input_directory=None, recursive=None):
 
 def load_all_spatial_data(input_directory=None, recursive=None):
     """
-    Discover and load all supported spatial datasets.
+    Discover and load spatial files and their individual layers.
 
-    Dataset dictionary keys are relative paths, ensuring that files
-    with identical names in different directories remain distinct.
+    Preserves the legacy file-level loaded dictionary while exposing
+    every spatial layer through loaded_layers.
     """
 
     root_directory = Path(
@@ -134,7 +134,9 @@ def load_all_spatial_data(input_directory=None, recursive=None):
         logger.warning("No supported spatial datasets found.")
 
     loaded_datasets = {}
+    loaded_layers = {}
     failed_datasets = {}
+    total_layers_loaded = 0
 
     for file_path in spatial_files:
         dataset_key = file_path.resolve().relative_to(
@@ -142,19 +144,110 @@ def load_all_spatial_data(input_directory=None, recursive=None):
         ).as_posix()
 
         try:
-            dataset = load_spatial_data(file_path)
-            loaded_datasets[dataset_key] = dataset
+            if file_path.suffix.lower() == ".gpkg":
+                layers = load_spatial_layers(file_path)
+
+                if not layers:
+                    raise ValueError(
+                        f"No spatial layers found in {file_path}"
+                    )
+
+                # Preserve the legacy file-level result.
+                first_layer = next(iter(layers.values()))
+                loaded_datasets[dataset_key] = first_layer
+
+                # Expose every layer independently.
+                for layer_name, gdf in layers.items():
+                    if len(layers) == 1:
+                        layer_key = dataset_key
+                    else:
+                        layer_key = f"{dataset_key}::{layer_name}"
+
+                    loaded_layers[layer_key] = gdf
+
+                total_layers_loaded += len(layers)
+
+            else:
+                dataset = load_spatial_data(file_path)
+
+                loaded_datasets[dataset_key] = dataset
+                loaded_layers[dataset_key] = dataset
+
+                total_layers_loaded += 1
 
         except Exception as error:
             failed_datasets[dataset_key] = str(error)
             logger.exception(
-                f"Failed to load {dataset_key}: {error}"
+                "Failed to load %s: %s",
+                dataset_key,
+                error
             )
 
     return {
         "total_discovered": len(spatial_files),
         "total_loaded": len(loaded_datasets),
         "total_failed": len(failed_datasets),
+        "total_layers_loaded": total_layers_loaded,
         "loaded": loaded_datasets,
+        "loaded_layers": loaded_layers,
         "failed": failed_datasets
     }
+
+
+def load_spatial_layers(file_path):
+    """
+    Load every spatial layer from a GeoPackage.
+
+    Returns:
+        dict: Layer names mapped to their GeoDataFrames.
+    """
+    file_path = Path(file_path)
+
+    if not file_path.exists():
+        raise FileNotFoundError(
+            f"Spatial dataset not found: {file_path}"
+        )
+
+    if file_path.suffix.lower() != ".gpkg":
+        raise ValueError(
+            "load_spatial_layers only supports GeoPackage files."
+        )
+
+    try:
+        layer_information = gpd.list_layers(file_path)
+
+        if layer_information.empty:
+            raise ValueError(
+                f"No spatial layers found in: {file_path}"
+            )
+
+        loaded_layers = {}
+
+        for layer_name in layer_information["name"]:
+            logger.info(
+                "Loading layer '%s' from %s",
+                layer_name,
+                file_path,
+            )
+
+            loaded_layers[layer_name] = gpd.read_file(
+                file_path,
+                layer=layer_name,
+            )
+
+        logger.info(
+            "Successfully loaded %s layer(s) from %s",
+            len(loaded_layers),
+            file_path,
+        )
+
+        return loaded_layers
+
+    except Exception as error:
+        logger.exception(
+            "Failed to load layers from %s",
+            file_path,
+        )
+        raise RuntimeError(
+            f"Could not load spatial layers: {file_path}"
+        ) from error

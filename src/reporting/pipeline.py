@@ -88,7 +88,7 @@ def run_validation_pipeline(
         }
 
     # 4. Validate every successfully loaded dataset.
-    for dataset_key, gdf in ingestion["loaded"].items():
+    for dataset_key, gdf in ingestion["loaded_layers"].items():
         total_features = len(gdf)
         validation_results = []
 
