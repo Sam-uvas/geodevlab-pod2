@@ -118,3 +118,52 @@ def test_empty_directory_logs_warning(tmp_path, caplog):
         )
 
     assert "No supported spatial datasets found." in caplog.text
+
+def test_load_all_spatial_data_preserves_duplicate_filenames(tmp_path):
+    input_directory = tmp_path / "input"
+
+    roads_directory = input_directory / "roads"
+    buildings_directory = input_directory / "buildings"
+
+    roads_directory.mkdir(parents=True)
+    buildings_directory.mkdir(parents=True)
+
+    roads_file = roads_directory / "assets.gpkg"
+    buildings_file = buildings_directory / "assets.gpkg"
+
+    roads_data = gpd.GeoDataFrame(
+        {"name": ["road dataset"]},
+        geometry=[Point(10, 20)],
+        crs="EPSG:4326"
+    )
+
+    buildings_data = gpd.GeoDataFrame(
+        {"name": ["building dataset"]},
+        geometry=[Point(30, 40)],
+        crs="EPSG:4326"
+    )
+
+    roads_data.to_file(roads_file, driver="GPKG")
+    buildings_data.to_file(buildings_file, driver="GPKG")
+
+    results = load_all_spatial_data(
+        input_directory=input_directory,
+        recursive=True
+    )
+
+    assert results["total_discovered"] == 2
+    assert results["total_loaded"] == 2
+    assert results["total_failed"] == 0
+
+    assert "roads/assets.gpkg" in results["loaded"]
+    assert "buildings/assets.gpkg" in results["loaded"]
+
+    assert (
+        results["loaded"]["roads/assets.gpkg"].iloc[0]["name"]
+        == "road dataset"
+    )
+
+    assert (
+        results["loaded"]["buildings/assets.gpkg"].iloc[0]["name"]
+        == "building dataset"
+    )

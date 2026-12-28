@@ -114,12 +114,22 @@ def discover_spatial_files(input_directory=None, recursive=None):
 def load_all_spatial_data(input_directory=None, recursive=None):
     """
     Discover and load all supported spatial datasets.
+
+    Dataset dictionary keys are relative paths, ensuring that files
+    with identical names in different directories remain distinct.
     """
+
+    root_directory = Path(
+        input_directory
+        if input_directory is not None
+        else config["input"]["directory"]
+    ).resolve()
 
     spatial_files = discover_spatial_files(
         input_directory=input_directory,
         recursive=recursive
     )
+
     if not spatial_files:
         logger.warning("No supported spatial datasets found.")
 
@@ -127,22 +137,24 @@ def load_all_spatial_data(input_directory=None, recursive=None):
     failed_datasets = {}
 
     for file_path in spatial_files:
+        dataset_key = file_path.resolve().relative_to(
+            root_directory
+        ).as_posix()
+
         try:
             dataset = load_spatial_data(file_path)
-            loaded_datasets[file_path.name] = dataset
+            loaded_datasets[dataset_key] = dataset
 
         except Exception as error:
-            failed_datasets[file_path.name] = str(error)
+            failed_datasets[dataset_key] = str(error)
             logger.exception(
-                f"Failed to load {file_path.name}: {error}"
+                f"Failed to load {dataset_key}: {error}"
             )
 
     return {
- 
-    "total_discovered": len(spatial_files),
-    "total_loaded": len(loaded_datasets),
-    "total_failed": len(failed_datasets),
-    "loaded": loaded_datasets,
-    "failed": failed_datasets
-}
-    
+        "total_discovered": len(spatial_files),
+        "total_loaded": len(loaded_datasets),
+        "total_failed": len(failed_datasets),
+        "loaded": loaded_datasets,
+        "failed": failed_datasets
+    }
