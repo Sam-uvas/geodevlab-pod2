@@ -206,3 +206,36 @@ def run_validation_pipeline(
         "overall_status": overall_status,
         "datasets": datasets,
     }
+
+def run_validation_and_report(
+    profile_name: str,
+    input_directory=None,
+    aoi_path=None,
+    recursive=None,
+    config_path="config/config.yaml",
+    output_directory="data/output",
+) -> dict:
+    """
+    Run spatial validation and generate summary and detailed JSON reports.
+
+    Returns both the pipeline results and generated report paths.
+    """
+    from src.reporting.report_generator import generate_reports
+
+    pipeline_result = run_validation_pipeline(
+        profile_name=profile_name,
+        input_directory=input_directory,
+        aoi_path=aoi_path,
+        recursive=recursive,
+        config_path=config_path,
+    )
+
+    report_paths = generate_reports(
+        pipeline_result,
+        output_directory=output_directory,
+    )
+
+    return {
+        "pipeline_result": pipeline_result,
+        "report_paths": report_paths,
+    }

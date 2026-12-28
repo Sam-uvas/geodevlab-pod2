@@ -167,3 +167,33 @@ def test_empty_profile_name_is_rejected(tmp_path):
         assert "profile_name must be a non-empty string" in str(error)
     else:
         raise AssertionError("An empty profile name should raise ValueError")
+
+def test_validation_and_reporting_integration(tmp_path):
+    from src.reporting.pipeline import run_validation_and_report
+
+    input_directory = create_input_directory(tmp_path)
+    config_path = create_config(tmp_path)
+    output_directory = tmp_path / "reports"
+
+    create_dataset().to_file(
+        input_directory / "assets.gpkg",
+        driver="GPKG",
+    )
+
+    result = run_validation_and_report(
+        profile_name="test_profile",
+        input_directory=input_directory,
+        config_path=config_path,
+        output_directory=output_directory,
+    )
+
+    pipeline_result = result["pipeline_result"]
+    report_paths = result["report_paths"]
+
+    assert pipeline_result["overall_status"] == "PASSED"
+
+    assert (output_directory / "summary_report.json").exists()
+    assert (output_directory / "detailed_report.json").exists()
+
+    assert report_paths["summary_report"].endswith("summary_report.json")
+    assert report_paths["detailed_report"].endswith("detailed_report.json")
