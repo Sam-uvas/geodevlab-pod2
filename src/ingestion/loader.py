@@ -1,32 +1,31 @@
-
+﻿import logging
 from pathlib import Path
+
 import geopandas as gpd
-from src.common.logger import setup_logger
+
 from src.config_loader import load_config
 
-CONFIG_PATH = Path("config/config.yaml")
-config = load_config(CONFIG_PATH)
-
-logger = setup_logger(
-    log_directory=config["logging"]["directory"],
-    log_file_name=config["logging"]["filename"],
-    log_level=config["logging"]["level"]
-)
+logger = logging.getLogger("geodevlab_pod2")
 
 
-def load_spatial_data(file_path):
+def _get_config(config_path="config/config.yaml"):
+    """Load configuration when a loader operation is requested."""
+    return load_config(config_path)
 
+
+def load_spatial_data(
+    file_path,
+    config_path="config/config.yaml",
+):
+    """Load one supported spatial dataset."""
     file_path = Path(file_path)
+    config = _get_config(config_path)
 
-    logger.info(f"Loading spatial dataset from: {file_path}")
-
-    # Check whether the file exists
     if not file_path.exists():
         raise FileNotFoundError(
             f"Spatial dataset not found: {file_path}"
         )
 
-    # Check supported file formats
     supported_formats = {
         extension.lower()
         for extension in config["input"]["supported_formats"]
@@ -38,25 +37,34 @@ def load_spatial_data(file_path):
             f"Supported formats are: {supported_formats}"
         )
 
-    # Read the spatial dataset using GeoPandas
+    logger.info("Loading spatial dataset from: %s", file_path)
+
     try:
         gdf = gpd.read_file(file_path)
-        logger.info(f"Successfully loaded spatial dataset with {len(gdf)} records.")
+        logger.info(
+            "Successfully loaded spatial dataset with %s records.",
+            len(gdf),
+        )
+        return gdf
 
     except Exception as error:
         logger.exception(
-            f"Failed to read spatial dataset from {file_path}"
+            "Failed to read spatial dataset from %s",
+            file_path,
         )
         raise RuntimeError(
             f"Could not read spatial dataset: {file_path}"
         ) from error
 
-    return gdf
 
-def discover_spatial_files(input_directory=None, recursive=None):
-    """
-    Discover spatial files in the input directory based on configuration.
-    """
+def discover_spatial_files(
+    input_directory=None,
+    recursive=None,
+    config_path="config/config.yaml",
+):
+    """Discover supported spatial files."""
+    config = _get_config(config_path)
+
     if recursive is not None and not isinstance(recursive, bool):
         raise TypeError("recursive must be True or False.")
 
@@ -65,142 +73,52 @@ def discover_spatial_files(input_directory=None, recursive=None):
 
     input_directory = Path(input_directory)
 
-    logger.info(
-        f"Discovering spatial files in directory: {input_directory}"
-    )
-
-    # Check whether the input directory exists
     if not input_directory.exists():
         raise FileNotFoundError(
             f"Input directory not found: {input_directory}"
         )
 
-    # Check whether the path is a directory
     if not input_directory.is_dir():
         raise NotADirectoryError(
             f"Input path is not a directory: {input_directory}"
         )
 
-    # Retrieve supported file formats
     supported_formats = {
         extension.lower()
         for extension in config["input"]["supported_formats"]
     }
 
-    # Retrieve recursive setting
     if recursive is None:
         recursive = config["input"]["recursive"]
 
-    spatial_files = []
+    files_to_check = (
+        input_directory.rglob("*")
+        if recursive
+        else input_directory.iterdir()
+    )
 
-    # Choose the appropriate search method
-    if recursive:
-        files_to_check = input_directory.rglob("*")
-    else:
-        files_to_check = input_directory.iterdir()
-
-    # Examine each item and collect supported spatial files
-    for file_path in files_to_check:
-        if file_path.is_file() and file_path.suffix.lower() in supported_formats:
-            spatial_files.append(file_path)
+    spatial_files = sorted(
+        (
+            path for path in files_to_check
+            if path.is_file()
+            and path.suffix.lower() in supported_formats
+        ),
+        key=lambda path: path.as_posix().lower(),
+    )
 
     logger.info(
-        f"Discovered {len(spatial_files)} supported spatial dataset(s)."
+        "Discovered %s supported spatial dataset(s).",
+        len(spatial_files),
     )
 
     return spatial_files
 
 
-def load_all_spatial_data(input_directory=None, recursive=None):
-    """
-    Discover and load spatial files and their individual layers.
-
-    Preserves the legacy file-level loaded dictionary while exposing
-    every spatial layer through loaded_layers.
-    """
-
-    root_directory = Path(
-        input_directory
-        if input_directory is not None
-        else config["input"]["directory"]
-    ).resolve()
-
-    spatial_files = discover_spatial_files(
-        input_directory=input_directory,
-        recursive=recursive
-    )
-
-    if not spatial_files:
-        logger.warning("No supported spatial datasets found.")
-
-    loaded_datasets = {}
-    loaded_layers = {}
-    failed_datasets = {}
-    total_layers_loaded = 0
-
-    for file_path in spatial_files:
-        dataset_key = file_path.resolve().relative_to(
-            root_directory
-        ).as_posix()
-
-        try:
-            if file_path.suffix.lower() == ".gpkg":
-                layers = load_spatial_layers(file_path)
-
-                if not layers:
-                    raise ValueError(
-                        f"No spatial layers found in {file_path}"
-                    )
-
-                # Preserve the legacy file-level result.
-                first_layer = next(iter(layers.values()))
-                loaded_datasets[dataset_key] = first_layer
-
-                # Expose every layer independently.
-                for layer_name, gdf in layers.items():
-                    if len(layers) == 1:
-                        layer_key = dataset_key
-                    else:
-                        layer_key = f"{dataset_key}::{layer_name}"
-
-                    loaded_layers[layer_key] = gdf
-
-                total_layers_loaded += len(layers)
-
-            else:
-                dataset = load_spatial_data(file_path)
-
-                loaded_datasets[dataset_key] = dataset
-                loaded_layers[dataset_key] = dataset
-
-                total_layers_loaded += 1
-
-        except Exception as error:
-            failed_datasets[dataset_key] = str(error)
-            logger.exception(
-                "Failed to load %s: %s",
-                dataset_key,
-                error
-            )
-
-    return {
-        "total_discovered": len(spatial_files),
-        "total_loaded": len(loaded_datasets),
-        "total_failed": len(failed_datasets),
-        "total_layers_loaded": total_layers_loaded,
-        "loaded": loaded_datasets,
-        "loaded_layers": loaded_layers,
-        "failed": failed_datasets
-    }
-
-
-def load_spatial_layers(file_path):
-    """
-    Load every spatial layer from a GeoPackage.
-
-    Returns:
-        dict: Layer names mapped to their GeoDataFrames.
-    """
+def load_spatial_layers(
+    file_path,
+    config_path="config/config.yaml",
+):
+    """Load every spatial layer from a GeoPackage."""
     file_path = Path(file_path)
 
     if not file_path.exists():
@@ -221,27 +139,13 @@ def load_spatial_layers(file_path):
                 f"No spatial layers found in: {file_path}"
             )
 
-        loaded_layers = {}
-
-        for layer_name in layer_information["name"]:
-            logger.info(
-                "Loading layer '%s' from %s",
-                layer_name,
-                file_path,
-            )
-
-            loaded_layers[layer_name] = gpd.read_file(
+        return {
+            layer_name: gpd.read_file(
                 file_path,
                 layer=layer_name,
             )
-
-        logger.info(
-            "Successfully loaded %s layer(s) from %s",
-            len(loaded_layers),
-            file_path,
-        )
-
-        return loaded_layers
+            for layer_name in layer_information["name"]
+        }
 
     except Exception as error:
         logger.exception(
@@ -251,3 +155,91 @@ def load_spatial_layers(file_path):
         raise RuntimeError(
             f"Could not load spatial layers: {file_path}"
         ) from error
+
+
+def load_all_spatial_data(
+    input_directory=None,
+    recursive=None,
+    config_path="config/config.yaml",
+):
+    """Discover and load files and individual GeoPackage layers."""
+    config = _get_config(config_path)
+
+    root_directory = Path(
+        input_directory
+        if input_directory is not None
+        else config["input"]["directory"]
+    ).resolve()
+
+    spatial_files = discover_spatial_files(
+        input_directory=input_directory,
+        recursive=recursive,
+        config_path=config_path,
+    )
+
+    if not spatial_files:
+        logger.warning("No supported spatial datasets found.")
+
+    loaded_datasets = {}
+    loaded_layers = {}
+    failed_datasets = {}
+    total_layers_loaded = 0
+
+    for file_path in spatial_files:
+        dataset_key = file_path.resolve().relative_to(
+            root_directory
+        ).as_posix()
+
+        try:
+            if file_path.suffix.lower() == ".gpkg":
+                layers = load_spatial_layers(
+                    file_path,
+                    config_path=config_path,
+                )
+
+                if not layers:
+                    raise ValueError(
+                        f"No spatial layers found in {file_path}"
+                    )
+
+                loaded_datasets[dataset_key] = next(
+                    iter(layers.values())
+                )
+
+                for layer_name, gdf in layers.items():
+                    layer_key = (
+                        dataset_key
+                        if len(layers) == 1
+                        else f"{dataset_key}::{layer_name}"
+                    )
+                    loaded_layers[layer_key] = gdf
+
+                total_layers_loaded += len(layers)
+
+            else:
+                dataset = load_spatial_data(
+                    file_path,
+                    config_path=config_path,
+                )
+
+                loaded_datasets[dataset_key] = dataset
+                loaded_layers[dataset_key] = dataset
+                total_layers_loaded += 1
+
+        except Exception as error:
+            failed_datasets[dataset_key] = str(error)
+            logger.exception(
+                "Failed to load %s: %s",
+                dataset_key,
+                error,
+            )
+
+    return {
+        "total_discovered": len(spatial_files),
+        "total_loaded": len(loaded_datasets),
+        "total_failed": len(failed_datasets),
+        "total_layers_loaded": total_layers_loaded,
+        "loaded": loaded_datasets,
+        "loaded_layers": loaded_layers,
+        "failed": failed_datasets,
+    }
