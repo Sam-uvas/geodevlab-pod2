@@ -9,6 +9,7 @@ It reports issues without modifying or deleting the original data.
 """
 
 import geopandas as gpd
+import shapely
 
 
 def analyze_aoi(
@@ -171,6 +172,35 @@ def validate_geometries(
     missing_indices = gdf.index[missing].tolist()
     empty_indices = gdf.index[empty].tolist()
 
+    # Detect a source identifier field when one is available.
+    source_id_field = next(
+        (
+            field
+            for field in ("osm_id", "id", "fid")
+            if field in gdf.columns
+        ),
+        None,
+    )
+
+    # Preserve feature-level geometry findings.
+    # iterrows() also preserves separate rows with duplicate index labels.
+    invalid_features = []
+
+    for feature_index, row in gdf.loc[invalid].iterrows():
+        geometry_value = row.geometry
+
+        source_id = (
+            row[source_id_field]
+            if source_id_field is not None
+            else None
+        )
+
+        invalid_features.append({
+            "feature_index": feature_index,
+            "source_id": source_id,
+            "validity_reason": shapely.is_valid_reason(geometry_value),
+        })
+
     geometry_types = (
         geometry.dropna().geom_type.value_counts().to_dict()
     )
@@ -196,7 +226,8 @@ def validate_geometries(
             },
             "invalid_geometries": {
                 "count": int(invalid.sum()),
-                "feature_indices": invalid_indices
+                "feature_indices": invalid_indices,
+                "features": invalid_features,
             },
             "geometry_types": geometry_types
         }

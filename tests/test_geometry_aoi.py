@@ -299,3 +299,88 @@ def test_aoi_excludes_invalid_geometries():
     assert result["issues_found"] == 1
     assert result["details"]["within_aoi"]["count"] == 1
     assert result["details"]["excluded_features"]["count"] == 1
+
+
+def test_invalid_geometry_preserves_source_id_and_reason():
+    invalid_polygon = Polygon([
+        (0, 0), (2, 2), (0, 2), (2, 0), (0, 0)
+    ])
+
+    gdf = gpd.GeoDataFrame(
+        {"osm_id": ["13109729"]},
+        geometry=[invalid_polygon]
+    )
+
+    result = validate_geometries(gdf)
+    features = result["details"]["invalid_geometries"]["features"]
+
+    assert len(features) == 1
+    assert features[0]["feature_index"] == 0
+    assert features[0]["source_id"] == "13109729"
+    assert features[0]["validity_reason"].startswith("Self-intersection")
+
+
+def test_invalid_geometry_without_source_id_is_supported():
+    invalid_polygon = Polygon([
+        (0, 0), (2, 2), (0, 2), (2, 0), (0, 0)
+    ])
+
+    gdf = gpd.GeoDataFrame(
+        {"description": ["Invalid polygon"]},
+        geometry=[invalid_polygon]
+    )
+
+    result = validate_geometries(gdf)
+    features = result["details"]["invalid_geometries"]["features"]
+
+    assert len(features) == 1
+    assert features[0]["source_id"] is None
+    assert features[0]["validity_reason"].startswith("Self-intersection")
+
+
+def test_multiple_invalid_geometries_are_preserved():
+    invalid_polygon_1 = Polygon([
+        (0, 0), (2, 2), (0, 2), (2, 0), (0, 0)
+    ])
+
+    invalid_polygon_2 = Polygon([
+        (10, 10), (12, 12), (10, 12), (12, 10), (10, 10)
+    ])
+
+    gdf = gpd.GeoDataFrame(
+        {"osm_id": ["101", "102"]},
+        geometry=[invalid_polygon_1, invalid_polygon_2]
+    )
+
+    result = validate_geometries(gdf)
+    features = result["details"]["invalid_geometries"]["features"]
+
+    assert len(features) == 2
+    assert [feature["source_id"] for feature in features] == ["101", "102"]
+    assert [feature["feature_index"] for feature in features] == [0, 1]
+
+    for feature in features:
+        assert feature["validity_reason"].startswith("Self-intersection")
+
+
+def test_invalid_geometries_with_duplicate_index_labels_are_preserved():
+    invalid_polygon_1 = Polygon([
+        (0, 0), (2, 2), (0, 2), (2, 0), (0, 0)
+    ])
+
+    invalid_polygon_2 = Polygon([
+        (10, 10), (12, 12), (10, 12), (12, 10), (10, 10)
+    ])
+
+    gdf = gpd.GeoDataFrame(
+        {"osm_id": ["201", "202"]},
+        geometry=[invalid_polygon_1, invalid_polygon_2],
+        index=[5, 5]
+    )
+
+    result = validate_geometries(gdf)
+    features = result["details"]["invalid_geometries"]["features"]
+
+    assert len(features) == 2
+    assert [feature["feature_index"] for feature in features] == [5, 5]
+    assert [feature["source_id"] for feature in features] == ["201", "202"]
