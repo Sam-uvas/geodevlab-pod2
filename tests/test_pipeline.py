@@ -1,4 +1,4 @@
-﻿import geopandas as gpd
+import geopandas as gpd
 import yaml
 from shapely.geometry import Point
 
@@ -9,6 +9,11 @@ def create_config(tmp_path):
     config_path = tmp_path / "config.yaml"
 
     config = {
+        "input": {
+            "directory": str(tmp_path / "input"),
+            "supported_formats": [".shp", ".gpkg", ".geojson"],
+            "recursive": False,
+        },
         "validation": {
             "profiles": {
                 "test_profile": {
