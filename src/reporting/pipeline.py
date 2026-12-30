@@ -308,7 +308,7 @@ def run_validation_pipeline(
     else:
         overall_status = "PASSED" if datasets else "WARNING"
 
-    return {
+    pipeline_output = {
         "profile_name": profile_name,
         "input_directory": str(input_directory) if input_directory is not None else None,
         "total_discovered": ingestion["total_discovered"],
@@ -323,6 +323,9 @@ def run_validation_pipeline(
         "overall_status": overall_status,
         "datasets": datasets,
     }
+
+    pipeline_output["_loaded_layers"] = ingestion["loaded_layers"]
+    return pipeline_output
 
 def run_validation_and_report(
     profile_name: str,
@@ -345,6 +348,16 @@ def run_validation_and_report(
         aoi_path=aoi_path,
         recursive=recursive,
         config_path=config_path,
+    )
+
+    loaded_layers = pipeline_result.pop("_loaded_layers", {})
+
+    from src.reporting.feature_exporter import export_feature_results
+
+    export_result = export_feature_results(
+        pipeline_result=pipeline_result,
+        loaded_layers=loaded_layers,
+        output_directory=output_directory,
     )
 
     report_paths = generate_reports(
@@ -370,4 +383,5 @@ def run_validation_and_report(
         "pipeline_result": pipeline_result,
         "report_paths": report_paths,
         "map_result": map_result,
+        "export_result": export_result,
     }
