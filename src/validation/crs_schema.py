@@ -84,16 +84,17 @@ def validate_crs_schema(
                 f"Validation profile not found or invalid: {profile_name}"
             )
 
-        if not profile:
-            return failed_result(
-                "Profile must define an expected_crs or required_fields"
-            )
         expected_crs = profile.get("expected_crs")
         required_fields = profile.get("required_fields", {})
         allow_extra_fields = profile.get("allow_extra_fields", True)
 
         if not isinstance(required_fields, dict):
             return failed_result("required_fields must be a dictionary")
+
+        if expected_crs is None and not required_fields:
+            return failed_result(
+                "Profile must define an expected_crs or required_fields"
+            )
 
 
         if not isinstance(allow_extra_fields, bool):

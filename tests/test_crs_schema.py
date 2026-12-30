@@ -200,3 +200,16 @@ def test_result_contract_has_exactly_five_keys(tmp_path):
         "issues_found",
         "details",
     }
+
+def test_profile_without_validation_rules_is_rejected(tmp_path):
+    gdf = create_dataset()
+    profile = """      expected_crs: null
+      required_fields: {}
+      allow_extra_fields: true"""
+
+    config = create_config(tmp_path, profile)
+
+    result = validate_crs_schema(gdf, "test_profile", config)
+
+    assert result["status"] == "FAILED"
+    assert "expected_crs or required_fields" in result["details"]["error"]
