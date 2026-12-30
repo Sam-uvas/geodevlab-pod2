@@ -58,6 +58,7 @@ def main() -> int:
 
         pipeline = result["pipeline_result"]
         reports = result["report_paths"]
+        maps = result["map_result"]
 
         print("\n========== SPATIAL DATA QA RESULTS ==========")
         print(f"Profile: {pipeline['profile_name']}")
@@ -71,12 +72,24 @@ def main() -> int:
         print("\n========== GENERATED REPORTS ==========")
         print(f"Summary report: {reports['summary_report']}")
         print(f"Detailed report: {reports['detailed_report']}")
+
+        print("\n========== GENERATED GIS MAPS ==========")
+        for map_name, map_path in maps["generated_maps"].items():
+            print(f"{map_name}: {map_path}")
+
+        if maps.get("skipped_datasets"):
+            print("\nSkipped datasets:")
+            for item in maps["skipped_datasets"]:
+                print(f"- {item}")
+
         print("\nProcessing completed.")
 
         return 1 if pipeline["overall_status"] == "FAILED" else 0
 
     except Exception as error:
-        print(f"\nApplication error: {error}")
+        import traceback
+        traceback.print_exc()
+        print(f"\nApplication error: {error!r}")
         return 1
 
 

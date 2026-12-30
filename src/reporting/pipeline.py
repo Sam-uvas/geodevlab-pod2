@@ -333,11 +333,11 @@ def run_validation_and_report(
     output_directory="data/output",
 ) -> dict:
     """
-    Run spatial validation and generate summary and detailed JSON reports.
-
-    Returns both the pipeline results and generated report paths.
+    Run validation, generate JSON reports and create dynamic GIS maps.
     """
+    from src.config_loader import load_config
     from src.reporting.report_generator import generate_reports
+    from src.reporting.dynamic_map_generator import generate_pipeline_maps
 
     pipeline_result = run_validation_pipeline(
         profile_name=profile_name,
@@ -352,7 +352,22 @@ def run_validation_and_report(
         output_directory=output_directory,
     )
 
+    config = load_config(config_path)
+    effective_input = (
+        Path(input_directory)
+        if input_directory is not None
+        else Path(config["input"]["directory"])
+    )
+
+    map_result = generate_pipeline_maps(
+        pipeline_result=pipeline_result,
+        input_directory=effective_input,
+        output_directory=Path(output_directory) / "maps",
+        aoi_path=aoi_path,
+    )
+
     return {
         "pipeline_result": pipeline_result,
         "report_paths": report_paths,
+        "map_result": map_result,
     }
