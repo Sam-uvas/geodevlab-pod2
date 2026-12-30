@@ -173,3 +173,104 @@ def test_geospatial_and_python_values_are_json_serializable(tmp_path):
     assert values["feature_count"] == 3
     assert values["crs"] == "EPSG:4326"
     assert values["geometry"] == "POINT (10 20)"
+
+def test_summary_report_contains_compact_aoi_statistics(tmp_path):
+    result = create_pipeline_result()
+
+    result["datasets"]["assets.gpkg"]["validation_results"].append({
+        "module": "geometry_validation",
+        "status": "PASSED",
+        "details": {
+            "aoi_analysis": {
+                "status": "PASSED",
+                "details": {
+                    "within_aoi": {
+                        "count": 2,
+                        "feature_indices": [0, 1],
+                    },
+                    "intersecting_aoi": {
+                        "count": 1,
+                        "feature_indices": [2],
+                    },
+                    "outside_aoi": {
+                        "count": 0,
+                        "feature_indices": [],
+                    },
+                    "excluded_features": {
+                        "count": 0,
+                    },
+                },
+            },
+        },
+    })
+
+    generate_reports(result, tmp_path)
+
+    summary = json.loads(
+        (tmp_path / "summary_report.json").read_text(encoding="utf-8")
+    )
+
+    aoi = summary["datasets"]["assets.gpkg"]["aoi_analysis"]
+
+    assert aoi == {
+        "status": "PASSED",
+        "within_aoi": 2,
+        "intersecting_aoi": 1,
+        "outside_aoi": 0,
+        "excluded_features": 0,
+    }
+
+    assert "feature_indices" not in aoi
+
+
+def test_detailed_report_preserves_aoi_feature_indices(tmp_path):
+    result = create_pipeline_result()
+
+    result["datasets"]["assets.gpkg"]["validation_results"].append({
+        "module": "geometry_validation",
+        "status": "PASSED",
+        "details": {
+            "aoi_analysis": {
+                "status": "PASSED",
+                "details": {
+                    "within_aoi": {
+                        "count": 2,
+                        "feature_indices": [0, 1],
+                    },
+                    "intersecting_aoi": {
+                        "count": 0,
+                        "feature_indices": [],
+                    },
+                    "outside_aoi": {
+                        "count": 0,
+                        "feature_indices": [],
+                    },
+                    "excluded_features": {"count": 0},
+                },
+            },
+        },
+    })
+
+    generate_reports(result, tmp_path)
+
+    detailed = json.loads(
+        (tmp_path / "detailed_report.json").read_text(encoding="utf-8")
+    )
+
+    aoi = detailed["datasets"]["assets.gpkg"]["validation_results"][1][
+        "details"
+    ]["aoi_analysis"]
+
+    assert aoi["details"]["within_aoi"]["feature_indices"] == [0, 1]
+
+
+def test_summary_report_omits_aoi_when_analysis_is_unavailable(tmp_path):
+    result = create_pipeline_result()
+
+    generate_reports(result, tmp_path)
+
+    summary = json.loads(
+        (tmp_path / "summary_report.json").read_text(encoding="utf-8")
+    )
+
+    assert "aoi_analysis" not in summary["datasets"]["assets.gpkg"]

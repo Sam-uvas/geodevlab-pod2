@@ -58,6 +58,29 @@ def _validate_pipeline_result(pipeline_result):
         raise ValueError("Pipeline result contains an invalid overall status")
 
 
+def _extract_aoi_summary(dataset: Mapping) -> dict | None:
+    """Extract compact AOI statistics without feature-index arrays."""
+    for result in dataset.get("validation_results", []):
+        if result.get("module") != "geometry_validation":
+            continue
+
+        aoi = result.get("details", {}).get("aoi_analysis")
+        if not isinstance(aoi, Mapping):
+            return None
+
+        details = aoi.get("details", {})
+
+        return {
+            "status": aoi.get("status"),
+            "within_aoi": details.get("within_aoi", {}).get("count", 0),
+            "intersecting_aoi": details.get("intersecting_aoi", {}).get("count", 0),
+            "outside_aoi": details.get("outside_aoi", {}).get("count", 0),
+            "excluded_features": details.get("excluded_features", {}).get("count", 0),
+        }
+
+    return None
+
+
 def generate_reports(
     pipeline_result: Mapping,
     output_directory: str | Path = "data/output",
@@ -89,6 +112,11 @@ def generate_reports(
                 "status": dataset.get("status"),
                 "total_features": dataset.get("total_features"),
                 "total_issues": dataset.get("total_issues"),
+                **(
+                    {"aoi_analysis": aoi_summary}
+                    if (aoi_summary := _extract_aoi_summary(dataset)) is not None
+                    else {}
+                ),
             }
             for dataset_name, dataset in pipeline_result["datasets"].items()
         },
