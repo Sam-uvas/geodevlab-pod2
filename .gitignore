@@ -37,3 +37,13 @@ data/output/*
 
 !data/input/.gitkeep
 !data/output/.gitkeep
+
+# Local backups and temporary files
+backups/
+*.bak
+
+# Local AOI datasets
+data/aoi/
+
+# Local configuration backups
+config/config_before_crs_fix.yaml

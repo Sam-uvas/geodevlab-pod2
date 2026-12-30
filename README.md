@@ -1,240 +1,223 @@
-# Automated Spatial Data QA & Validation Tool
+﻿# GeoDev Lab Africa – Pod 2
+## Automated Spatial Data Quality Assurance and Validation System
 
-## Project Overview
+### Project Overview
 
-The Automated Spatial Data QA & Validation Tool is a modular Python-based solution designed to automate quality assurance and validation checks on vector spatial datasets.
+The GeoDev Lab Africa Pod 2 project is a modular Python-based spatial data quality assurance and validation system. It provides a reusable workflow for discovering, loading, validating, analysing and reporting on vector spatial datasets.
 
-The tool aims to provide a reusable and non-destructive workflow for identifying common spatial data quality issues before datasets are used for further geospatial analysis.
+The system builds on the original Pod 2 collaborative project architecture and integrates the group's validation modules into a configurable processing pipeline.
 
-It is designed to work with spatial datasets from different locations and projects, rather than being restricted to a particular study area.
+It is designed to identify spatial data quality issues before datasets are used in GIS analysis, infrastructure planning, environmental assessment and other geospatial applications.
 
-## Project Objectives
+### Project Objectives
 
-The project aims to:
+- Discover and load supported spatial datasets.
+- Validate coordinate reference systems and attribute schemas.
+- Identify missing and blank attribute values.
+- Detect duplicate records.
+- Identify missing, empty and invalid geometries.
+- Evaluate spatial relationships against an Area of Interest (AOI).
+- Generate structured validation reports.
+- Support modular, configurable and repeatable QA workflows.
 
-1. Automate common spatial data quality assurance and validation tasks.
-2. Identify missing or blank values in required attribute fields.
-3. Detect duplicate records within spatial datasets.
-4. Identify invalid geometries.
-5. Check for missing or mismatched Coordinate Reference Systems (CRS).
-6. Identify spatial features located outside a specified Area of Interest (AOI).
-7. Provide clear logs, error messages, and processing summaries.
-8. Support reusable, modular, and non-destructive spatial data workflows.
+### System Architecture
 
-## Project Structure
+The application follows a modular processing architecture:
 
-geodevlab_pod/
-|
-|-- config/
-|-- data/
-|-- src/
-|-- tests/
-|-- logs/
-|
-|-- .gitignore
-|-- .python-version
-|-- pyproject.toml
-|-- requirements.txt
-|-- uv.lock
-|-- README.md
+```text
+Spatial Data
+     |
+     v
+Data Ingestion
+     |
+     v
+Configuration and Profile Selection
+     |
+     v
+CRS and Schema Validation
+     |
+     v
+Attribute Validation
+     |
+     v
+Geometry and AOI Validation
+     |
+     v
+Results Aggregation
+     |
+     v
+Reporting and Visualisation
+```
 
-## Codebase Guide
-
-The `src/` directory contains the main application code. It is organised into modules based on their responsibilities.
-
-### Source Modules
+### Core Modules
 
 | Module | Responsibility |
 |---|---|
-| `config_loader.py` | Loads and manages project configuration settings. |
-| `common/logger.py` | Configures application logging. |
-| `ingestion/loader.py` | Discovers and loads supported spatial datasets. |
-| `common/__init__.py` | Initialises the common utilities package. |
-| `ingestion/__init__.py` | Initialises the ingestion package. |
-| `geodevlab_pod/__init__.py` | Application package entry point. |
+| `config_loader.py` | Loads project configuration. |
+| `common/logger.py` | Application logging. |
+| `ingestion/loader.py` | Spatial data discovery and ingestion. |
+| `validation/crs_schema.py` | CRS and schema validation. |
+| `validation/attribute_validation.py` | Attribute quality and duplicate detection. |
+| `validation/geometry_aoi.py` | Geometry and AOI validation. |
+| `validation/geometry_remediation.py` | Geometry remediation functionality. |
+| `validation/geometry_review.py` | Geometry review functionality. |
+| `reporting/aggregator.py` | Aggregates validation findings. |
+| `reporting/pipeline.py` | Integrates the validation workflow. |
+| `reporting/report_generator.py` | Generates JSON reports. |
+| `reporting/remediation_report.py` | Produces remediation reporting. |
+| `reporting/map_generator.py` | Generates spatial QA visualisations. |
 
-### Understanding the Main Directories
-
-- **src/** – Contains the actual application source code.
-- **tests/** – Contains automated tests used to verify application functionality.
-- **config/** – Stores configuration files.
-- **data/** – Holds spatial datasets used during processing.
-- **logs/** – Stores application log files.
-
-### Where Should Contributors Work?
-
-Each team member should develop their assigned functionality within an appropriate module under `src/`.
-
-New modules should be organised according to their responsibilities rather than placing all application code in one file.
-
-Each team member should also provide corresponding tests under `tests/` to verify their implementations.
-
-## Current Development Status
-
-The initial Data Ingestion and Configuration module has been developed.
-
-### Application Entry Point
-
-The application entry point is defined in `src/geodevlab_pod/__init__.py`.
-
-The `main()` function currently serves as a placeholder for the future application workflow. It will be expanded as the ingestion and validation modules are integrated into the main processing pipeline.
-
-Current components include:
-
-- YAML-based configuration loading.
-- Application logging setup.
-- Loading individual spatial datasets.
-- Discovering supported spatial files.
-- Batch loading of multiple spatial datasets.
-- Error handling during batch loading.
-- Automated tests for the implemented components.
-
-Other validation modules will be developed and integrated as the project progresses.
-
-## Installation and Setup
-
-### Prerequisites
-
-The following tools are required:
+### Technology Stack
 
 - Python
-- Git
-- uv (Python package and project manager)
+- GeoPandas
+- Shapely
+- PyProj
+- Rasterio
+- Pandas
+- Matplotlib
+- PyYAML
+- Pytest
+- uv
 
-### 1. Clone the Repository
-
-```bash
-git clone <repository-url>
-cd geodevlab_pod
-```
-
-### 2. Install Dependencies
-
-```bash
-uv sync
-```
-
-This installs the project dependencies and creates the virtual environment.
-
-### 3. Activate the Virtual Environment
-
-**Windows PowerShell:**
-
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-### 4. Run Tests
-
-```bash
-uv run pytest -v
-```
-
-This runs the automated tests to verify the implemented components.
-
-## Contribution Guidelines
-
-This project is being developed collaboratively. Each team member is expected to contribute to the development of their assigned modules.
-
-Each team member should:
-
-1. Work within the existing project structure.
-2. Develop their assigned functionality as independent, reusable Python modules.
-3. Follow the established coding and naming conventions.
-4. Include appropriate error handling and logging where necessary.
-5. Write and maintain tests for their implementations.
-6. Ensure that their changes do not disrupt existing functionality.
-7. Commit and push their contributions to the shared GitHub repository.
-
-All contributions should be tested before being merged into the main project.
-
-## Technology Stack
-
-The project uses the following technologies and libraries:
-
-- **Python:** Core programming language.
-- **GeoPandas:** Spatial data processing and analysis.
-- **Shapely:** Geometric operations and validation.
-- **Pyogrio:** Reading and writing geospatial vector data.
-- **Rasterio:** Raster data handling.
-- **Pandas:** Tabular data processing.
-- **PyYAML:** Configuration file management.
-- **Matplotlib:** Data visualisation.
-- **Pytest:** Automated testing.
-- **uv:** Dependency and project management.
-- **Git and GitHub:** Version control and team collaboration.
-
-## Project Scope
-
-The tool is intended to provide a general-purpose spatial data quality assurance workflow that can be applied to vector datasets from different projects and geographical locations.
-
-The initial development focuses on data ingestion and configuration, with additional validation and quality assurance modules to be integrated progressively.
-
-
-## Team Collaboration Workflow
-
-### 1. Getting the Project
+### Installation
 
 Clone the repository:
 
 ```bash
-git clone https://github.com/JamesBarnabas/geodevlab_pod.git
-cd geodevlab_pod
+git clone https://github.com/Sam-uvas/geodevlab-pod2.git
+cd geodevlab-pod2
 ```
 
-Install project dependencies:
+Install dependencies using uv:
 
 ```bash
 uv sync
 ```
 
-### 2. Working on Assigned Modules
+Activate the virtual environment on Windows PowerShell:
 
-Each contributor should work on their assigned module using a separate Git branch.
-
-The main branch (`main`) is protected and should not be used for direct development.
-
-Suggested branch names:
-
-- Module 1: `module-1-ingestion`
-- Module 2: `module-2-crs-schema`
-- Module 3: `module-3-attributes`
-- Module 4: `module-4-geometry-aoi`
-- Module 5: `module-5-integration`
-
-### 3. Development Locations
-
-Contributors should place their code in the appropriate project directory:
-
-- Module 1: `src/ingestion/`
-- Module 2: `src/validation/`
-- Module 3: `src/validation/`
-- Module 4: `src/validation/`
-- Module 5: `src/reporting/`
-
-### 4. Testing
-
-Contributors should test their code before submitting changes.
-
-Run the project tests using:
-
-```bash
-uv run pytest -v
+```powershell
+.\.venv\Scripts\Activate.ps1
 ```
 
-### 5. Submitting Contributions
+### Configuration
 
-After completing their work:
+The main configuration file is:
 
-1. Commit changes to their development branch.
-2. Push the branch to GitHub.
-3. Open a Pull Request against `main`.
-4. Wait for review and approval before merging.
+`config/config.yaml`
 
-### 6. Development Principles
+Validation profiles define settings such as expected CRS, required attribute fields, extra-field handling and duplicate detection.
 
-- Follow the project integration guide.
-- Keep modules reusable and independently testable.
-- Do not modify original input datasets during validation.
-- Handle errors appropriately and use project logging.
-- Maintain clear documentation for contributed code.
+Review the configuration before running the pipeline against a new dataset.
+
+### Running the Application
+
+Display available command options:
+
+```bash
+geodevlab-pod --help
+```
+
+Run validation using a configured profile:
+
+```bash
+geodevlab-pod --profile osm --input data/input/lagos --aoi data/aoi/lagos_aoi.gpkg --output data/output/lagos_validation
+```
+
+The application supports:
+
+- Validation profile selection.
+- Custom input directories.
+- Custom output directories.
+- Optional AOI input.
+- Custom configuration files.
+- Recursive input discovery.
+
+### Validation Reports
+
+The integrated pipeline generates:
+
+- `summary_report.json`
+- `detailed_report.json`
+
+The reports provide an overview of processing outcomes and more detailed validation findings.
+
+An overall `WARNING` status indicates that processing completed but one or more quality checks identified issues requiring attention. It does not necessarily indicate a failed execution.
+
+### Lagos Validation Case Study
+
+A Lagos spatial dataset was used to exercise the integrated processing workflow.
+
+Recorded validation execution:
+
+| Metric | Result |
+|---|---:|
+| Files discovered | 1 |
+| Files loaded | 1 |
+| Load failures | 0 |
+| Features analysed | 1,070,528 |
+| Total issue entries | 8 |
+| Overall status | WARNING |
+
+The results demonstrate that the pipeline can process a large multi-layer spatial dataset and generate structured reports.
+
+The eight issue entries should not be interpreted as eight unique defective geometries without examining the individual findings.
+
+### Automated Testing
+
+Run the test suite:
+
+```bash
+python -m pytest tests/ -q
+```
+
+Latest recorded test result:
+
+**148 tests passed.**
+
+### Project Structure
+
+```text
+geodevlab_pod/
+├── config/
+├── docs/
+├── src/
+│   ├── common/
+│   ├── geodevlab_pod/
+│   ├── ingestion/
+│   ├── reporting/
+│   ├── validation/
+│   └── config_loader.py
+├── tests/
+├── pyproject.toml
+├── uv.lock
+├── .gitignore
+└── README.md
+```
+
+### Collaboration and Attribution
+
+This repository builds on the collaborative GeoDev Lab Africa Pod 2 project.
+
+Original group repository:
+https://github.com/JamesBarnabas/geodevlab_pod
+
+The original group architecture and collaborative foundation are acknowledged. Subsequent integration, refinements, additional reporting capabilities and documented enhancements are maintained in this repository.
+
+This repository is intended to preserve the group's work while demonstrating continued technical development and improvement.
+
+### Future Development
+
+Potential areas for further development include:
+
+- Expanded validation profiles.
+- Improved spatial data remediation workflows.
+- Additional reporting and visualisation capabilities.
+- Performance optimisation for large spatial datasets.
+- Further integration with geospatial data engineering platforms.
+
+---
+
+**GeoDev Lab Africa | Pod 2**  
+Automated Spatial Data Quality Assurance and Validation System

@@ -1,5 +1,8 @@
 ﻿import logging
 from pathlib import Path
+import pickle
+import sqlite3
+import tempfile
 
 import geopandas as gpd
 import pandas as pd
@@ -62,6 +65,113 @@ def _build_duplicate_groups(
             })
 
     return groups
+
+
+
+def _find_exact_duplicate_groups(gdf: gpd.GeoDataFrame) -> list[dict]:
+    """Find exact duplicate rows using disk-backed SQLite storage."""
+
+    geometry_column = gdf.geometry.name
+    attribute_columns = [
+        column for column in gdf.columns
+        if column != geometry_column
+    ]
+
+    def normalise(value):
+        if value is None:
+            return ("__NULL_VALUE__",)
+
+        try:
+            missing = pd.isna(value)
+            if isinstance(missing, bool) and missing:
+                return ("__NULL_VALUE__",)
+        except (TypeError, ValueError):
+            pass
+
+        if hasattr(value, "item"):
+            try:
+                value = value.item()
+            except (ValueError, AttributeError):
+                pass
+
+        return value
+
+    groups = []
+
+    with tempfile.TemporaryDirectory() as temp_dir:
+        database_path = Path(temp_dir) / "exact_duplicates.sqlite"
+
+        connection = sqlite3.connect(database_path)
+
+        try:
+            connection.execute(
+                "CREATE TABLE records "
+                "(row_key BLOB NOT NULL, position INTEGER NOT NULL)"
+            )
+
+            cursor = connection.cursor()
+            geometries = gdf.geometry
+
+            for position, values in enumerate(
+                gdf[attribute_columns].itertuples(
+                    index=False, name=None
+                )
+            ):
+                attributes = tuple(
+                    normalise(value) for value in values
+                )
+
+                geometry = geometries.iloc[position]
+                geometry_wkb = (
+                    geometry.wkb if geometry is not None else None
+                )
+
+                row_key = pickle.dumps(
+                    (attributes, geometry_wkb),
+                    protocol=pickle.HIGHEST_PROTOCOL,
+                )
+
+                cursor.execute(
+                    "INSERT INTO records (row_key, position) VALUES (?, ?)",
+                    (sqlite3.Binary(row_key), position),
+                )
+
+            connection.commit()
+
+            duplicate_keys = cursor.execute(
+                """
+                SELECT row_key
+                FROM records
+                GROUP BY row_key
+                HAVING COUNT(*) > 1
+                ORDER BY MIN(position)
+                """
+            ).fetchall()
+
+            for (row_key,) in duplicate_keys:
+                positions = [
+                    record[0]
+                    for record in cursor.execute(
+                        """
+                        SELECT position
+                        FROM records
+                        WHERE row_key = ?
+                        ORDER BY position
+                        """,
+                        (row_key,),
+                    ).fetchall()
+                ]
+
+                groups.append({
+                    "positions": positions,
+                    "count": len(positions),
+                })
+
+        finally:
+            connection.close()
+
+    return groups
+
 
 
 def validate_attributes(
@@ -218,32 +328,27 @@ def validate_attributes(
         }
 
         if exact_enabled and len(gdf) > 1:
-            geometry_column = gdf.geometry.name
+            disk_groups = _find_exact_duplicate_groups(gdf)
 
-            comparison = gdf.drop(
-                columns=[geometry_column]
-            ).copy().reset_index(drop=True)
-
-            comparison["__geometry_wkb__"] = [
-                geometry.wkb_hex if geometry is not None else None
-                for geometry in gdf.geometry
-            ]
-
-            exact_mask = comparison.duplicated(keep=False)
-
-            exact_positions = [
+            exact_positions = sorted(
                 position
-                for position, duplicated in enumerate(exact_mask.tolist())
-                if duplicated
-            ]
+                for group in disk_groups
+                for position in group["positions"]
+            )
 
             exact_duplicates = {
                 "duplicate_feature_indices": _feature_indices(
                     gdf, exact_positions
                 ),
-                "groups": _build_duplicate_groups(
-                    comparison, exact_mask, gdf
-                ),
+                "groups": [
+                    {
+                        "feature_indices": _feature_indices(
+                            gdf, group["positions"]
+                        ),
+                        "count": group["count"],
+                    }
+                    for group in disk_groups
+                ],
             }
 
         # Selected-field duplicate detection.

@@ -1,4 +1,4 @@
-# Project configuration
+﻿# Project configuration
 
 project:
   name: "Automated Spatial Data QA Tool"
@@ -26,9 +26,10 @@ logging:
 validation:
   profiles:
     osm:
-      expected_crs: null
+      expected_crs: "EPSG:4326"
       required_fields: {}
       allow_extra_fields: true
       duplicate_detection:
         exact: true
         fields: []
+
